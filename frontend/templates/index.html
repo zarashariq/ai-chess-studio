@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grandmaster AI — Intelligent Chess Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <!-- Top Navigation -->
+  <nav class="studio-navbar">
+    <div class="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <a href="/" class="brand-mark">
+          <span class="brand-icon">♞</span>
+          <div>
+            <div class="lh-1 fs-6">Grandmaster AI</div>
+            <div class="text-secondary" style="font-size:0.7rem;">Stockfish Chess Studio</div>
+          </div>
+        </a>
+        <span id="engineStatusBadge" class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary">Connecting Engine...</span>
+      </div>
+
+      <div class="mode-pills" role="tablist">
+        <button class="mode-pill active" data-mode="vs_ai"><i class="bi bi-robot"></i>Play AI</button>
+        <button class="mode-pill" data-mode="local_2p"><i class="bi bi-people-fill"></i>2P Local</button>
+        <button class="mode-pill" data-mode="practice"><i class="bi bi-sliders"></i>Practice</button>
+        <button class="mode-pill" data-mode="openings"><i class="bi bi-book-half"></i>Openings</button>
+        <button class="mode-pill" data-mode="puzzles"><i class="bi bi-puzzle-fill"></i>Puzzles</button>
+        <button class="mode-pill" data-mode="dashboard"><i class="bi bi-bar-chart-fill"></i>Dashboard</button>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <select id="boardThemeSelect" class="form-select form-select-sm form-select-dark theme-select-compact" title="Board Theme">
+          <option value="slate">Slate Board</option>
+          <option value="walnut">Walnut Board</option>
+          <option value="emerald">Tournament Green</option>
+        </select>
+        <button id="soundToggleBtn" class="btn btn-sm btn-outline-secondary" title="Toggle Sound">
+          <i class="bi bi-volume-up-fill"></i>
+        </button>
+        <button id="authNavBtn" class="btn btn-sm btn-outline-light">
+          <i class="bi bi-person-circle me-1"></i>Sign In
+        </button>
+        <button id="logoutBtn" class="btn btn-sm btn-outline-danger d-none" title="Sign Out">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Play Workspace -->
+  <main id="playWorkspace" class="chess-workspace">
+    <div class="row g-3 align-items-start">
+      <!-- Left / Center: Board Stage -->
+      <div class="col-lg-7 col-xl-7">
+        <div class="board-stage-wrapper">
+          <!-- Vertical Stockfish Evaluation Bar -->
+          <div id="evalBarShell" class="eval-bar-shell" title="Stockfish Position Evaluation">
+            <span id="evalLabelTop" class="eval-bar-label top d-none">0.00</span>
+            <div id="evalBarWhite" class="eval-bar-white"></div>
+            <span id="evalLabelBottom" class="eval-bar-label bottom">0.00</span>
+          </div>
+
+          <!-- Board Column -->
+          <div class="board-column">
+            <!-- Top Player Bar -->
+            <div id="topPlayerStrip" class="player-strip">
+              <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <div id="topAvatar" class="player-avatar black-side">♚</div>
+                <div class="overflow-hidden">
+                  <div class="d-flex align-items-center gap-2">
+                    <span id="topPlayerName" class="fw-semibold text-truncate">Stockfish AI</span>
+                    <span id="aiThinkingPill" class="thinking-pill d-none">
+                      <span class="spinner-border spinner-border-sm" style="width:0.7rem;height:0.7rem;"></span>
+                      Thinking...
+                    </span>
+                  </div>
+                  <div id="topCaptured" class="captured-tray"></div>
+                </div>
+              </div>
+              <div id="topClock" class="clock-box">05:00</div>
+            </div>
+
+            <!-- 8x8 Interactive Chessboard -->
+            <div id="chessboardHost" class="chessboard-container"></div>
+
+            <!-- Bottom Player Bar -->
+            <div id="bottomPlayerStrip" class="player-strip active-turn">
+              <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <div id="bottomAvatar" class="player-avatar white-side">♔</div>
+                <div class="overflow-hidden">
+                  <div id="bottomPlayerName" class="fw-semibold text-truncate">Player</div>
+                  <div id="bottomCaptured" class="captured-tray"></div>
+                </div>
+              </div>
+              <div id="bottomClock" class="clock-box">05:00</div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="d-flex flex-wrap gap-1 justify-content-between align-items-center toolbar-compact">
+              <div class="d-flex flex-wrap gap-1">
+                <button id="btnNewGame" class="btn btn-sm btn-success"><i class="bi bi-plus-circle me-1"></i>New</button>
+                <button id="btnUndo" class="btn btn-sm btn-outline-secondary" title="Undo Move"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+                <button id="btnRedo" class="btn btn-sm btn-outline-secondary" title="Redo Move"><i class="bi bi-arrow-clockwise"></i> Redo</button>
+                <button id="btnHint" class="btn btn-sm btn-outline-info" title="Get AI Hint"><i class="bi bi-lightbulb"></i> Hint</button>
+                <button id="btnFlip" class="btn btn-sm btn-outline-secondary" title="Flip Board"><i class="bi bi-arrow-down-up"></i> Flip</button>
+              </div>
+              <div class="d-flex flex-wrap gap-1">
+                <button id="btnReturnLive" class="btn btn-sm btn-warning d-none"><i class="bi bi-skip-end-fill me-1"></i>Live</button>
+                <button id="btnDraw" class="btn btn-sm btn-outline-warning" title="Agree Draw">½ Draw</button>
+                <button id="btnResign" class="btn btn-sm btn-outline-danger" title="Resign"><i class="bi bi-flag"></i> Resign</button>
+                <button id="btnAnalyzeGame" class="btn btn-sm btn-primary"><i class="bi bi-graph-up-arrow me-1"></i>Analyze</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Controls, Move History & AI Coach -->
+      <div class="col-lg-5 col-xl-5">
+        <!-- Game Status Banner -->
+        <div id="gameStatusBanner" class="alert alert-dark border border-secondary border-opacity-25 py-1 px-3 mb-2 small">
+          Loading game...
+        </div>
+
+        <!-- Mode Panel: Player vs AI -->
+        <div id="panel_vs_ai" class="glass-card mb-2">
+          <div class="card-header-bar">
+            <span><i class="bi bi-robot me-2 text-success"></i>AI Opponent Settings</span>
+            <span class="small text-secondary">Stockfish UCI</span>
+          </div>
+          <div class="p-2 px-3">
+            <label class="form-label small text-secondary mb-1">Difficulty Level</label>
+            <div class="btn-group w-100 mb-2" role="group">
+              <button type="button" class="btn btn-sm btn-outline-light" data-difficulty="beginner">Beginner</button>
+              <button type="button" class="btn btn-sm btn-outline-light active" data-difficulty="intermediate">Intermediate</button>
+              <button type="button" class="btn btn-sm btn-outline-light" data-difficulty="advanced">Advanced</button>
+              <button type="button" class="btn btn-sm btn-outline-light" data-difficulty="expert">Expert</button>
+            </div>
+
+            <div class="row g-2 align-items-end">
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Play As</label>
+                <div class="btn-group w-100" role="group">
+                  <button type="button" class="btn btn-sm btn-outline-light active" data-color="white">♔ White</button>
+                  <button type="button" class="btn btn-sm btn-outline-light" data-color="black">♚ Black</button>
+                </div>
+              </div>
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1">Time Control</label>
+                <select id="timeControlSelect" class="form-select form-select-sm form-select-dark">
+                  <option value="0">Unlimited</option>
+                  <option value="180+2">3 min + 2s</option>
+                  <option value="300+0" selected>5 min Blitz</option>
+                  <option value="600+0">10 min Rapid</option>
+                </select>
+              </div>
+            </div>
+            <button id="startMatchBtn" class="btn btn-sm btn-success w-100 mt-2 fw-semibold">
+              <i class="bi bi-play-fill me-1"></i>Start New AI Match
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Panel: 2-Player Local -->
+        <div id="panel_local_2p" class="glass-card mb-2 d-none">
+          <div class="card-header-bar">
+            <span><i class="bi bi-people-fill me-2 text-info"></i>Two-Player Local Match</span>
+          </div>
+          <div class="p-2 px-3">
+            <p class="small text-secondary mb-2">Play head-to-head on the same screen with full chess rules enforced.</p>
+            <button id="start2pBtn" class="btn btn-sm btn-info text-dark fw-semibold w-100">Restart 2-Player Match</button>
+          </div>
+        </div>
+
+        <!-- Mode Panel: Practice -->
+        <div id="panel_practice" class="glass-card mb-2 d-none">
+          <div class="card-header-bar">
+            <span><i class="bi bi-sliders me-2 text-warning"></i>Practice & Analysis Board</span>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="practiceLiveEvalToggle" checked>
+              <label class="form-check-label small" for="practiceLiveEvalToggle">Live Eval</label>
+            </div>
+          </div>
+          <div class="p-2 px-3">
+            <label class="form-label small text-secondary mb-1">Load Position (FEN)</label>
+            <div class="input-group input-group-sm mb-2">
+              <input id="fenInput" type="text" class="form-control form-control-dark mono-font" placeholder="Paste FEN string...">
+              <button id="btnLoadFen" class="btn btn-outline-info">Load</button>
+            </div>
+            <button id="btnResetPractice" class="btn btn-sm btn-outline-secondary w-100">Reset to Starting Position</button>
+          </div>
+        </div>
+
+        <!-- Mode Panel: Openings -->
+        <div id="panel_openings" class="glass-card mb-2 d-none">
+          <div class="card-header-bar">
+            <span><i class="bi bi-book-half me-2 text-info"></i>Opening Repertoire Trainer</span>
+            <button id="btnRestartOpening" class="btn btn-sm btn-outline-light py-0 px-2">Restart</button>
+          </div>
+          <div class="p-2 px-3">
+            <select id="openingSelect" class="form-select form-select-sm form-select-dark mb-2"></select>
+            <div id="openingInfoBox" class="p-2 rounded small" style="background:rgba(15,23,42,0.55);border:1px solid var(--border-subtle);max-height:145px;overflow-y:auto;"></div>
+          </div>
+        </div>
+
+        <!-- Mode Panel: Puzzles -->
+        <div id="panel_puzzles" class="glass-card mb-2 d-none">
+          <div class="card-header-bar">
+            <span><i class="bi bi-puzzle-fill me-2 text-warning"></i>Tactical Puzzles</span>
+            <span id="puzzleStreakBadge" class="badge bg-success">Streak: 0</span>
+          </div>
+          <div class="p-2 px-3">
+            <div id="puzzleInfoBox" class="mb-2"></div>
+            <div class="d-flex gap-2">
+              <button id="btnRetryPuzzle" class="btn btn-sm btn-outline-secondary flex-fill">Retry</button>
+              <button id="btnPuzzleSolution" class="btn btn-sm btn-outline-warning flex-fill">Solution</button>
+              <button id="btnNextPuzzle" class="btn btn-sm btn-success flex-fill">Next Puzzle <i class="bi bi-arrow-right"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Coach & Hint Card -->
+        <div class="glass-card mb-2">
+          <div class="card-header-bar">
+            <span><i class="bi bi-stars me-2 text-warning"></i>AI Coach & Hint</span>
+          </div>
+          <div id="coachMessageBox" class="p-2 px-3 small text-light" style="min-height:42px;">
+            Make a move or click Hint anytime for Stockfish guidance.
+          </div>
+        </div>
+
+        <!-- Move History (SAN) -->
+        <div class="glass-card">
+          <div class="card-header-bar">
+            <span><i class="bi bi-list-ol me-2 text-secondary"></i>Move History (SAN)</span>
+            <span class="small text-secondary">Click any move to preview</span>
+          </div>
+          <div id="moveHistoryBody" class="move-history-scroll p-1"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Stats Dashboard View -->
+  <section id="dashboardView" class="chess-workspace d-none"></section>
+
+  <!-- Post-Game AI Analysis Modal -->
+  <div class="modal fade" id="analysisModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border-subtle);">
+        <div class="modal-header border-secondary border-opacity-25">
+          <h5 class="modal-title fw-bold"><i class="bi bi-graph-up-arrow text-info me-2"></i>Post-Game Stockfish AI Analysis & Coaching</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="analysisReportBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Login / Register) -->
+  <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border-subtle);">
+        <div class="modal-header border-secondary border-opacity-25">
+          <h5 class="modal-title fw-bold"><i class="bi bi-person-badge me-2 text-success"></i>Player Account</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="authErrorBox" class="alert alert-danger py-2 small d-none"></div>
+          <ul class="nav nav-tabs border-secondary border-opacity-25 mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabLogin" type="button">Sign In</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRegister" type="button">Create Account</button></li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabLogin">
+              <form id="loginForm">
+                <div class="mb-2">
+                  <label class="form-label small text-secondary">Username</label>
+                  <input id="loginUsername" type="text" class="form-control form-control-dark" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small text-secondary">Password</label>
+                  <input id="loginPassword" type="password" class="form-control form-control-dark" required>
+                </div>
+                <button type="submit" class="btn btn-success w-100 fw-semibold">Sign In</button>
+              </form>
+            </div>
+            <div class="tab-pane fade" id="tabRegister">
+              <form id="registerForm">
+                <div class="mb-2">
+                  <label class="form-label small text-secondary">Username</label>
+                  <input id="regUsername" type="text" class="form-control form-control-dark" minlength="3" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small text-secondary">Email (optional)</label>
+                  <input id="regEmail" type="email" class="form-control form-control-dark">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small text-secondary">Password</label>
+                  <input id="regPassword" type="password" class="form-control form-control-dark" minlength="4" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">Create Account</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/pieces.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/sounds.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/board.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/analysis_ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
